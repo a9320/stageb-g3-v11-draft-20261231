@@ -1,0 +1,41 @@
+--- g2/g1c_allowlist_proxy.py (6505 B)
++++ g3/g3_allowlist_proxy.py (draft)
+@@ -1,6 +1,8 @@
+ #!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+-"""G1-C allowlist CONNECT/HTTP proxy (stdlib only).
++"""G3-dedicated allowlist CONNECT/HTTP proxy (stdlib only; derived from /root/g2/g1c_allowlist_proxy.py).
+ 
++- G3 copy: semantics unchanged except configurable socket idle timeout (--idle-timeout, default 600.0s)
++  replacing the fixed 60s idle timeout (client 60s without upstream data previously cut long HTTPS downloads).
+ - Listens ONLY on 127.0.0.1:<port>.
+ - Exact hostname allowlist (lowercase); no wildcard, no suffix match.
+@@ -39,4 +41,5 @@
+     allow = set()
+     log_path = None
++    idle_timeout = 600.0
+ 
+     def _log(self, rec):
+@@ -115,5 +118,5 @@
+ 
+     def _relay(self, up):
+-        up.settimeout(60); self.connection.settimeout(60)
++        up.settimeout(self.idle_timeout); self.connection.settimeout(self.idle_timeout)
+         def pipe(a, b):
+             try:
+@@ -141,10 +144,14 @@
+     ap.add_argument("--allow", required=True)
+     ap.add_argument("--log", required=True)
++    ap.add_argument("--idle-timeout", type=float, default=600.0)
+     a = ap.parse_args()
++    if a.idle_timeout <= 0:
++        ap.error("--idle-timeout must be > 0")
+     Handler.allow = set(h.strip().lower() for h in a.allow.split(",") if h.strip())
+     Handler.log_path = a.log
++    Handler.idle_timeout = a.idle_timeout
+     srv = Server(("127.0.0.1", a.port), Handler)
+     with open(a.log, "a", encoding="utf-8") as f:
+-        f.write(json.dumps({"ts": now(), "event": "proxy_start", "port": a.port, "allow": sorted(Handler.allow)}) + "\n")
++        f.write(json.dumps({"ts": now(), "event": "proxy_start", "port": a.port, "allow": sorted(Handler.allow), "idle_timeout": a.idle_timeout}) + "\n")
+     srv.serve_forever()
+ 
